@@ -168,6 +168,17 @@ select.inp-sel option { background: var(--surface); color: var(--ink); }
 .del-item { background: none; border: 0; color: var(--danger); font-weight: 600; padding: 4px 6px; border-radius: 8px; }
 .del-item:hover { background: var(--chip); }
 
+/* sanfona dos itens (tipo Comunidade) */
+.acc { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.acc-i { border-top: 1px solid var(--line); }
+.acc-i:first-child { border-top: 0; }
+.acc-h { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: none; border: 0; padding: 12px 14px; font-weight: 600; text-align: left; }
+.acc-h:hover { background: var(--chip); }
+.acc-h svg { width: 16px; height: 16px; flex: none; transition: transform .15s; }
+.acc-h.open svg { transform: rotate(180deg); }
+.acc-b { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.acc-i .rform { border: 0; border-radius: 0; }
+
 /* blocos novos: descricao e producao */
 .blk { border-top: 1px solid var(--line); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 .blk-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -261,6 +272,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
 
   <div class="filters">
     <label class="fgroup">Tipo<select class="inp-sel" id="tipo"></select></label>
+    <label class="fgroup">Ano<select class="inp-sel" id="ano"></select></label>
     <label class="fgroup">Ordenar por
       <select class="inp-sel" id="ordem">
         <option value="custom">Ordem personalizada</option>
@@ -296,6 +308,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg>',
     zin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>'
   };
 
@@ -307,13 +320,15 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     [5, 'Flyer 2026', 'Flyer 2026', '2026-09-01', 2026, 1], [6, 'Copa do Mundo', 'CAMPANHA', '2026-06-04', 2026, 1],
     [7, 'Visão no esporte', 'CAMPANHA', '2026-04-29', 2026, 5], [8, 'Pdfs de orientação', 'PDFs', '2026-04-22', 2026, 5]
   ];
+  ['Planejamento Estratégico', 'Identidade Visual', 'Comunicação Digital', 'Produção Audiovisual', 'Landing Page', 'Comunicação visual', 'Vídeo Vivox', 'Cobertura do evento', 'Pós evento', 'Memórias'].forEach(function (t, i) { raw.push([40 + i, t, 'Comunidade', '', 2026, 0]); });
   [1, 1, 1, 1, 2, 1, 1, 1, 1, 1].forEach(function (n, i) { raw.push([20 + i, 'Título a preencher', 'A definir', '', 2025, n]); });
   var items = raw.map(function (r) {
     var f = mkFiles(r[5]);
-    return { id: r[0], titulo: r[1], tipo: r[2], date: r[3], ano: r[4], files: f, capa: f[0].id, desc: '', regs: [] };
+    return { id: r[0], titulo: r[1], tipo: r[2], date: r[3], ano: r[4], files: f, capa: f.length ? f[0].id : null, desc: '', regs: [], topicos: [] };
   });
 
-  var tipoSel = 'all', ordem = 'custom';
+  var tipoSel = 'all', anoSel = 'all', ordem = 'custom';
+  var isCom = function (it) { return /^comunidade$/i.test((it.tipo || '').trim()); };
   var ctx = null, lastFocus = null, dragId = null;
 
   var $ = function (s) { return document.querySelector(s); };
@@ -339,6 +354,13 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       order.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + ' (' + counts[t] + ')</option>'; }).join('');
     $('#tipo').value = tipoSel;
   }
+  function syncAnos() {
+    var anos = []; items.forEach(function (i) { if (anos.indexOf(i.ano) < 0) anos.push(i.ano); });
+    anos.sort(function (a, b) { return b - a; });
+    if (anoSel !== 'all' && anos.indexOf(+anoSel) < 0) anoSel = 'all';
+    $('#ano').innerHTML = '<option value="all">Todos os anos</option>' + anos.map(function (a) { return '<option value="' + a + '">' + a + '</option>'; }).join('');
+    $('#ano').value = anoSel;
+  }
   function sorted(list) {
     var l = list.slice();
     if (ordem === 'new') l.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
@@ -347,9 +369,9 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     return l;
   }
   function renderList() {
-    var list = items.filter(function (i) { return tipoSel === 'all' || i.tipo === tipoSel; });
+    var list = items.filter(function (i) { return (tipoSel === 'all' || i.tipo === tipoSel) && (anoSel === 'all' || String(i.ano) === anoSel); });
     var box = $('#years-list');
-    if (!list.length) { box.innerHTML = '<div class="empty-note">Nenhum entregável ainda. Use o botão Novo entregável.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="empty-note">' + (items.length ? 'Nenhum entregável com esses filtros.' : 'Nenhum entregável ainda. Use o botão Novo entregável.') + '</div>'; return; }
     var anos = []; list.forEach(function (i) { if (anos.indexOf(i.ano) < 0) anos.push(i.ano); });
     anos.sort(function (a, b) { return b - a; });
     box.innerHTML = anos.map(function (y) {
@@ -363,7 +385,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
         }).join('') + '</div></section>';
     }).join('');
   }
-  function renderAll() { syncTipos(); renderList(); }
+  function renderAll() { syncTipos(); syncAnos(); renderList(); }
   function order() { return Array.prototype.map.call(document.querySelectorAll('.dcard'), function (c) { return +c.dataset.id; }); }
 
   /* ---------- arrastar para reordenar ---------- */
@@ -411,6 +433,29 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       '<label class="f" for="r-note">Observação <span class="hint">(opcional)</span><input class="inp" id="r-note" type="text" maxlength="80" value="' + esc(v.note) + '" placeholder="Ex.: lote de janeiro" autocomplete="off"></label>' +
       '<span class="hint err" id="r-err" hidden></span>' +
       '<div class="row-btns"><button class="btn ghost sm" type="button" data-act="r-cancel">Cancelar</button><button class="btn primary sm" type="submit">' + (r ? 'Salvar registro' : 'Registrar') + '</button></div></form>';
+  }
+
+  function topicForm(tp) {
+    var v = tp || { titulo: '', desc: '' };
+    return '<form class="rform" id="tf" novalidate>' +
+      '<label class="f" for="t-titulo">Título do item<input class="inp" id="t-titulo" type="text" maxlength="80" value="' + esc(v.titulo) + '" autocomplete="off"></label>' +
+      '<label class="f" for="t-desc">Descrição <span class="hint">(opcional)</span><textarea class="inp" id="t-desc" maxlength="400">' + esc(v.desc) + '</textarea></label>' +
+      '<span class="hint err" id="t-err" hidden>Informe o título do item.</span>' +
+      '<div class="row-btns"><button class="btn ghost sm" type="button" data-act="t-cancel">Cancelar</button><button class="btn primary sm" type="submit">' + (tp ? 'Salvar item' : 'Adicionar item') + '</button></div></form>';
+  }
+  function itemsBlock(it) {
+    var tops = it.topicos || [];
+    return '<section class="blk" aria-label="Itens"><div class="blk-h"><h3>Itens (' + tops.length + ')</h3>' + (ctx.tform === 'new' ? '' : '<button class="btn ghost sm" type="button" data-act="t-add">' + IC.plus + 'Novo item</button>') + '</div>' +
+      (ctx.tform === 'new' ? topicForm(null) : '') +
+      (tops.length ? '<div class="acc">' + tops.map(function (tp) {
+        if (ctx.tform === tp.id) return '<div class="acc-i">' + topicForm(tp) + '</div>';
+        var open = !!ctx.open[tp.id];
+        return '<div class="acc-i" data-tid="' + tp.id + '"><button class="acc-h' + (open ? ' open' : '') + '" type="button" data-act="t-toggle" aria-expanded="' + open + '"><span>' + esc(tp.titulo) + '</span>' + IC.chev + '</button>' +
+          (open ? '<div class="acc-b"><p class="desc-t' + (tp.desc ? '' : ' empty') + '">' + (tp.desc ? esc(tp.desc) : 'Sem descrição ainda.') + '</p>' +
+            (tp.confirming
+              ? '<div class="inline-confirm" style="margin:0"><span>Remover este item?</span><div><button class="btn ghost sm" type="button" data-act="t-del-no">Cancelar</button><button class="btn danger sm" type="button" data-act="t-del-yes">Remover</button></div></div>'
+              : '<div class="row-btns"><button class="btn ghost sm" type="button" data-act="t-edit">' + IC.pen + 'Editar</button><button class="btn ghost sm" type="button" data-act="t-del">Remover</button></div>') + '</div>' : '') + '</div>';
+      }).join('') + '</div>' : (ctx.tform === 'new' ? '' : '<p class="none-note">Nenhum item ainda. Use Novo item para adicionar.</p>')) + '</section>';
   }
 
   function viewHtml(it) {
@@ -478,7 +523,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       '<div class="stage" id="stage">' + stage + '</div>' +
       (n > 1 ? '<button class="arrow l" type="button" data-act="prev-file" aria-label="Arquivo anterior">' + IC.left + '</button><button class="arrow r" type="button" data-act="next-file" aria-label="Próximo arquivo">' + IC.right + '</button>' : '') +
       '<div class="zoom" role="group" aria-label="Zoom"><button type="button" data-act="zoom-out" aria-label="Diminuir zoom"' + (ctx.zoom <= 50 ? ' disabled' : '') + '>' + IC.minus + '</button><span>' + ctx.zoom + '%</span><button type="button" data-act="zoom-in" aria-label="Aumentar zoom"' + (ctx.zoom >= 300 ? ' disabled' : '') + '>' + IC.zin + '</button></div></div>' +
-      '<div class="thumbs">' + thumbs + '</div>' + fileConfirm + titleBlock + actions + itemConfirm + descBlk + prodBlk +
+      '<div class="thumbs">' + thumbs + '</div>' + fileConfirm + titleBlock + actions + itemConfirm + descBlk + (isCom(it) ? itemsBlock(it) : '') + prodBlk +
       '<div class="foot"><button class="nav" type="button" data-act="nav-prev"' + (pos > 0 ? '' : ' disabled') + '>← Anterior</button><button class="nav" type="button" data-act="nav-next"' + (pos >= 0 && pos < ord.length - 1 ? '' : ' disabled') + '>Próximo →</button><button class="btn ghost close" type="button" data-act="close">Fechar</button></div>';
   }
   function newHtml() {
@@ -492,6 +537,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     $('#overlay').hidden = false;
     var mf = $('#mf'); if (mf) mf.addEventListener('submit', saveMeta);
     var rf = $('#rf'); if (rf) rf.addEventListener('submit', saveReg);
+    var tf = $('#tf'); if (tf) tf.addEventListener('submit', saveTopic);
     var fi = $('#file-in'); if (fi) fi.addEventListener('change', addFiles);
     var di = $('#d-in'); if (di) di.addEventListener('input', function () { $('#d-count').textContent = di.value.length + '/400'; });
     var fs = ctx.focus; ctx.focus = null;
@@ -502,7 +548,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
   }
   function openModal(id) {
     lastFocus = document.activeElement;
-    ctx = { mode: 'view', id: id, idx: 0, zoom: 100, form: null, confirm: null, editDesc: false, editMeta: false, big: false, first: true, focus: null };
+    ctx = { mode: 'view', id: id, idx: 0, zoom: 100, form: null, confirm: null, editDesc: false, editMeta: false, big: false, first: true, focus: null, open: {}, tform: null };
     render();
   }
   function openNew() {
@@ -523,11 +569,19 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     if (!ok) return;
     var data = { titulo: titulo, tipo: tipo, date: $('#m-date').value, ano: +$('#m-ano').value };
     if (ctx.mode === 'new') {
-      data.id = ++uid; data.files = []; data.capa = null; data.desc = ''; data.regs = [];
+      data.id = ++uid; data.files = []; data.capa = null; data.desc = ''; data.regs = []; data.topicos = [];
       items.unshift(data); renderAll(); toast('Entregável criado. Adicione os arquivos.');
       var id = data.id, keep = lastFocus; openModal(id); lastFocus = keep; return;
     }
     Object.assign(byId(ctx.id), data); ctx.editMeta = false; renderAll(); toast('Dados atualizados.'); render();
+  }
+  function saveTopic(e) {
+    e.preventDefault();
+    var it = byId(ctx.id), titulo = $('#t-titulo').value.trim(), desc = $('#t-desc').value.trim();
+    if (!titulo) { $('#t-err').hidden = false; return; }
+    if (ctx.tform === 'new') { var tp = { id: ++uid, titulo: titulo, desc: desc }; it.topicos.push(tp); ctx.open[tp.id] = true; toast('Item adicionado.'); }
+    else { Object.assign(it.topicos.filter(function (x) { return x.id === ctx.tform; })[0], { titulo: titulo, desc: desc }); toast('Item atualizado.'); }
+    ctx.tform = null; render();
   }
   function saveReg(e) {
     e.preventDefault();
@@ -573,6 +627,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       if (!ctx) return;
       var it = ctx.id ? byId(ctx.id) : null, i = t.dataset.i != null ? +t.dataset.i : null;
       var rli = t.closest('[data-rid]'), reg = rli && it ? it.regs.filter(function (r) { return r.id === +rli.dataset.rid; })[0] : null;
+      var tli = t.closest('[data-tid]'), tp = tli && it ? it.topicos.filter(function (x) { return x.id === +tli.dataset.tid; })[0] : null;
       var n = it ? it.files.length : 0;
       if (act === 'close') { closeModal(); return; }
       else if (act === 'expand') { ctx.big = !ctx.big; $('#modal').classList.toggle('big', ctx.big); return; }
@@ -598,6 +653,13 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       else if (act === 'desc-edit') { ctx.editDesc = true; ctx.focus = '#d-in'; }
       else if (act === 'desc-cancel') ctx.editDesc = false;
       else if (act === 'desc-save') { it.desc = $('#d-in').value.trim(); ctx.editDesc = false; toast('Descrição salva.'); }
+      else if (act === 't-toggle' && tp) ctx.open[tp.id] = !ctx.open[tp.id];
+      else if (act === 't-add') { ctx.tform = 'new'; ctx.focus = '#t-titulo'; }
+      else if (act === 't-cancel') ctx.tform = null;
+      else if (act === 't-edit' && tp) { ctx.tform = tp.id; ctx.focus = '#t-titulo'; }
+      else if (act === 't-del' && tp) tp.confirming = true;
+      else if (act === 't-del-no' && tp) tp.confirming = false;
+      else if (act === 't-del-yes' && tp) { it.topicos.splice(it.topicos.indexOf(tp), 1); toast('Item removido.'); }
       else if (act === 'r-add') { ctx.form = 'new'; ctx.focus = '#r-prod'; }
       else if (act === 'r-cancel') ctx.form = null;
       else if (act === 'r-edit' && reg) { ctx.form = reg.id; ctx.focus = '#r-prod'; }
@@ -623,6 +685,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     if (!ctx && (e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('dcard')) { e.preventDefault(); openModal(+e.target.dataset.id); }
   });
   $('#tipo').addEventListener('change', function (e) { tipoSel = e.target.value; renderList(); });
+  $('#ano').addEventListener('change', function (e) { anoSel = e.target.value; renderList(); });
   $('#ordem').addEventListener('change', function (e) { ordem = e.target.value; renderList(); });
   $('#share').addEventListener('click', function () {
     var fail = function () { toast('Não foi possível copiar. Selecione o endereço da página e copie manualmente.'); };
