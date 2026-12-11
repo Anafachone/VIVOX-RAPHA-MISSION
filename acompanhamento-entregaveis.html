@@ -168,6 +168,19 @@ select.inp-sel option { background: var(--surface); color: var(--ink); }
 .del-item { background: none; border: 0; color: var(--danger); font-weight: 600; padding: 4px 6px; border-radius: 8px; }
 .del-item:hover { background: var(--chip); }
 
+/* tela do quadrado (tipo Comunidade): abre na pagina, nao em janela */
+.pg { margin: 18px auto 0; max-width: 860px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.pg-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+.pg-back { background: none; border: 0; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 6px 8px; border-radius: 8px; }
+.pg-back:hover { background: var(--chip); }
+.pg-back svg { width: 16px; height: 16px; }
+.pg-cover { aspect-ratio: 16 / 6; background: linear-gradient(135deg, var(--ph2), var(--ph3)); color: var(--chip-ink); display: grid; place-items: center; font-weight: 600; overflow: hidden; position: relative; }
+.pg-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pg .info { padding-bottom: 14px; }
+.acc-l { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.acc-th { width: 56px; height: 44px; border-radius: 8px; overflow: hidden; flex: none; background: linear-gradient(135deg, var(--ph2), var(--ph3)); }
+.acc-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
 /* sanfona dos itens (tipo Comunidade) */
 .acc { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .acc-i { border-top: 1px solid var(--line); }
@@ -295,6 +308,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
   <p class="help">Arraste os cards para mudar a ordem dentro de cada ano. Clique em um card para abrir o entregável. O cliente vê a mesma ordem no portal.</p>
 
   <div id="years-list"></div>
+  <div id="page" style="display:none"></div>
 </div>
 
 <div class="overlay" id="overlay" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Entregável"></div></div>
@@ -456,7 +470,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       (tops.length ? '<div class="acc">' + tops.map(function (tp) {
         if (ctx.tform === tp.id) return '<div class="acc-i">' + topicForm(tp) + '</div>';
         var open = !!ctx.open[tp.id];
-        return '<div class="acc-i" data-tid="' + tp.id + '"><button class="acc-h' + (open ? ' open' : '') + '" type="button" data-act="t-toggle" aria-expanded="' + open + '"><span>' + esc(tp.titulo) + '</span>' + IC.chev + '</button>' +
+        return '<div class="acc-i" data-tid="' + tp.id + '"><button class="acc-h' + (open ? ' open' : '') + '" type="button" data-act="t-toggle" aria-expanded="' + open + '"><span class="acc-l"><span class="acc-th">' + (tp.src ? '<img src="' + tp.src + '" alt="">' : '') + '</span><span>' + esc(tp.titulo) + '</span></span>' + IC.chev + '</button>' +
           (open ? '<div class="acc-b">' + (tp.src ? '<img class="acc-img" src="' + tp.src + '" alt="' + esc(tp.titulo) + '">' : '<div class="acc-ph">' + IC.img + '<span>Foto de exemplo</span></div>') + '<p class="desc-t' + (tp.desc ? '' : ' empty') + '">' + (tp.desc ? esc(tp.desc) : 'Sem explicação ainda.') + '</p>' +
             (tp.confirming
               ? '<div class="inline-confirm" style="margin:0"><span>Remover este item?</span><div><button class="btn ghost sm" type="button" data-act="t-del-no">Cancelar</button><button class="btn danger sm" type="button" data-act="t-del-yes">Remover</button></div></div>'
@@ -464,6 +478,12 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       }).join('') + '</div>' : (ctx.tform === 'new' ? '' : '<p class="none-note">Nenhum item ainda. Use Novo item para adicionar.</p>')) + '</section>';
   }
 
+  function descBlock(it) {
+    return '<section class="blk" aria-label="Descrição"><div class="blk-h"><h3>Descrição</h3>' + (ctx.editDesc ? '' : '<button class="btn ghost sm" type="button" data-act="desc-edit">' + IC.pen + (it.desc ? 'Editar' : 'Adicionar') + '</button>') + '</div>' +
+      (ctx.editDesc
+        ? '<textarea class="inp" id="d-in" maxlength="400" aria-label="Descrição do entregável" placeholder="Descreva o que é este entregável, onde é usado e o que foi produzido.">' + esc(it.desc) + '</textarea><div class="row-btns"><span class="count" id="d-count">' + it.desc.length + '/400</span><button class="btn ghost sm" type="button" data-act="desc-cancel">Cancelar</button><button class="btn primary sm" type="button" data-act="desc-save">Salvar</button></div>'
+        : '<p class="desc-t' + (it.desc ? '' : ' empty') + '">' + (it.desc ? esc(it.desc) : 'Sem descrição ainda.') + '</p>') + '</section>';
+  }
   function viewHtml(it) {
     var files = it.files, n = files.length;
     if (ctx.idx > n - 1) ctx.idx = n - 1; if (ctx.idx < 0 && n) ctx.idx = 0;
@@ -497,10 +517,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       '<button class="del-item" type="button" data-act="item-del" style="margin-left:auto">Excluir entregável</button></div>';
 
     /* descricao */
-    var descBlk = '<section class="blk" aria-label="Descrição"><div class="blk-h"><h3>Descrição</h3>' + (ctx.editDesc ? '' : '<button class="btn ghost sm" type="button" data-act="desc-edit">' + IC.pen + (it.desc ? 'Editar' : 'Adicionar') + '</button>') + '</div>' +
-      (ctx.editDesc
-        ? '<textarea class="inp" id="d-in" maxlength="400" aria-label="Descrição do entregável" placeholder="Descreva o que é este entregável, onde é usado e o que foi produzido.">' + esc(it.desc) + '</textarea><div class="row-btns"><span class="count" id="d-count">' + it.desc.length + '/400</span><button class="btn ghost sm" type="button" data-act="desc-cancel">Cancelar</button><button class="btn primary sm" type="button" data-act="desc-save">Salvar</button></div>'
-        : '<p class="desc-t' + (it.desc ? '' : ' empty') + '">' + (it.desc ? esc(it.desc) : 'Sem descrição ainda.') + '</p>') + '</section>';
+    var descBlk = descBlock(it);
 
     /* producao */
     var t = totals(it), pct = t.p ? Math.min(100, Math.round(t.e / t.p * 100)) : 0, status;
@@ -532,24 +549,46 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       '<div class="thumbs">' + thumbs + '</div>' + fileConfirm + titleBlock + actions + itemConfirm + descBlk + (isCom(it) ? itemsBlock(it) : '') + (isCom(it) ? '' : prodBlk) +
       '<div class="foot"><button class="nav" type="button" data-act="nav-prev"' + (pos > 0 ? '' : ' disabled') + '>← Anterior</button><button class="nav" type="button" data-act="nav-next"' + (pos >= 0 && pos < ord.length - 1 ? '' : ' disabled') + '>Próximo →</button><button class="btn ghost close" type="button" data-act="close">Fechar</button></div>';
   }
+  function pageHtml(it) {
+    var cv = cover(it), ord = order(), pos = ord.indexOf(it.id);
+    var titleBlock = ctx.editMeta ? '<div class="info">' + metaForm(it) + '</div>' :
+      '<div class="info"><span class="tag">' + esc(it.tipo) + '</span>' +
+      '<div class="title-row"><h2 id="m-title">' + esc(it.titulo) + '</h2><button class="icon-btn" type="button" data-act="meta-edit" aria-label="Editar título, tipo e data">' + IC.pen + '</button></div>' +
+      (it.date ? '<div class="meta1">' + fmtDate(it.date) + '</div>' : '') + '</div>';
+    var itemConfirm = ctx.confirm === 'item'
+      ? '<div class="inline-confirm"><span>Excluir este entregável e seus itens?</span><div><button class="btn ghost sm" type="button" data-act="confirm-no">Cancelar</button><button class="btn danger sm" type="button" data-act="item-del-yes">Excluir</button></div></div>' : '';
+    return '<article class="pg" aria-label="' + esc(it.titulo) + '">' +
+      '<div class="pg-top"><button class="pg-back" type="button" data-act="close">' + IC.left + 'Voltar</button><button class="del-item" type="button" data-act="item-del">Excluir entregável</button></div>' +
+      '<div class="pg-cover">' + (cv && cv.src ? '<img src="' + cv.src + '" alt="Capa">' : '<span>Capa da comunidade</span>') + '</div>' +
+      titleBlock + itemConfirm + descBlock(it) + itemsBlock(it) +
+      '<div class="foot"><button class="nav" type="button" data-act="nav-prev"' + (pos > 0 ? '' : ' disabled') + '>← Anterior</button><button class="nav" type="button" data-act="nav-next"' + (pos >= 0 && pos < ord.length - 1 ? '' : ' disabled') + '>Próximo →</button></div></article>';
+  }
+  function setGrid(show) { ['.filters', '.help', '#years-list'].forEach(function (q) { $(q).style.display = show ? '' : 'none'; }); }
   function newHtml() {
     return '<div class="newform"><h2>Novo entregável</h2>' + metaForm(null) + '<p class="none-note">Depois de criar, adicione os arquivos, a descrição e os registros de produção.</p></div>';
   }
 
   function render() {
-    var m = $('#modal');
+    var m = $('#modal'), pg = $('#page'), cur = ctx.mode === 'view' ? byId(ctx.id) : null, page = !!(cur && isCom(cur));
     m.className = 'modal' + (ctx.big ? ' big' : '');
-    m.innerHTML = ctx.mode === 'new' ? newHtml() : viewHtml(byId(ctx.id));
-    $('#overlay').hidden = false;
+    if (page) {
+      m.innerHTML = ''; $('#overlay').hidden = true; setGrid(false);
+      pg.style.display = ''; pg.innerHTML = pageHtml(cur);
+    } else {
+      pg.innerHTML = ''; pg.style.display = 'none'; setGrid(true);
+      m.innerHTML = ctx.mode === 'new' ? newHtml() : viewHtml(byId(ctx.id));
+      $('#overlay').hidden = false;
+    }
+    var root = page ? pg : m;
     var mf = $('#mf'); if (mf) mf.addEventListener('submit', saveMeta);
     var rf = $('#rf'); if (rf) rf.addEventListener('submit', saveReg);
     var tf = $('#tf'); if (tf) tf.addEventListener('submit', saveTopic);
     var fi = $('#file-in'); if (fi) fi.addEventListener('change', addFiles);
     var di = $('#d-in'); if (di) di.addEventListener('input', function () { $('#d-count').textContent = di.value.length + '/400'; });
     var fs = ctx.focus; ctx.focus = null;
-    var el = fs ? m.querySelector(fs) : null;
+    var el = fs ? root.querySelector(fs) : null;
     if (el) { el.focus(); if (el.select && el.type !== 'date') try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) {} }
-    else if (ctx.first) { var c = m.querySelector('[data-act="close"]'); if (c) c.focus(); }
+    else if (ctx.first) { var c = root.querySelector('[data-act="close"]'); if (c) c.focus(); }
     ctx.first = false;
   }
   function openModal(id) {
@@ -563,7 +602,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     render();
   }
   function closeModal() {
-    $('#overlay').hidden = true; $('#modal').innerHTML = ''; ctx = null;
+    $('#overlay').hidden = true; $('#modal').innerHTML = ''; $('#page').innerHTML = ''; $('#page').style.display = 'none'; setGrid(true); ctx = null;
     if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
   }
 
