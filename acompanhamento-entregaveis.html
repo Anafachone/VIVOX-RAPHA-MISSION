@@ -178,6 +178,10 @@ select.inp-sel option { background: var(--surface); color: var(--ink); }
 .acc-h.open svg { transform: rotate(180deg); }
 .acc-b { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .acc-i .rform { border: 0; border-radius: 0; }
+.acc-img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 10px; background: var(--stage); display: block; }
+.acc-ph { aspect-ratio: 16 / 7; border-radius: 10px; background: linear-gradient(135deg, var(--ph2), var(--ph3)); color: var(--chip-ink); display: grid; place-items: center; align-content: center; gap: 6px; font-size: 12.5px; }
+.acc-ph svg { width: 30px; height: 30px; opacity: .7; }
+.acc-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 
 /* blocos novos: descricao e producao */
 .blk { border-top: 1px solid var(--line); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -439,7 +443,9 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     var v = tp || { titulo: '', desc: '' };
     return '<form class="rform" id="tf" novalidate>' +
       '<label class="f" for="t-titulo">Título do item<input class="inp" id="t-titulo" type="text" maxlength="80" value="' + esc(v.titulo) + '" autocomplete="off"></label>' +
-      '<label class="f" for="t-desc">Descrição <span class="hint">(opcional)</span><textarea class="inp" id="t-desc" maxlength="400">' + esc(v.desc) + '</textarea></label>' +
+      '<label class="f" for="t-desc">Explicação <span class="hint">(opcional)</span><textarea class="inp" id="t-desc" maxlength="400">' + esc(v.desc) + '</textarea></label>' +
+      '<label class="f" for="t-file">Foto ou arquivo <span class="hint">(opcional)</span>' + (v.src ? '<img class="acc-thumb" src="' + v.src + '" alt="Foto atual do item">' : '') + '<input class="inp" id="t-file" type="file" accept="image/*"></label>' +
+      (v.src ? '<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="t-rm"> Remover a foto atual</label>' : '') +
       '<span class="hint err" id="t-err" hidden>Informe o título do item.</span>' +
       '<div class="row-btns"><button class="btn ghost sm" type="button" data-act="t-cancel">Cancelar</button><button class="btn primary sm" type="submit">' + (tp ? 'Salvar item' : 'Adicionar item') + '</button></div></form>';
   }
@@ -451,7 +457,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
         if (ctx.tform === tp.id) return '<div class="acc-i">' + topicForm(tp) + '</div>';
         var open = !!ctx.open[tp.id];
         return '<div class="acc-i" data-tid="' + tp.id + '"><button class="acc-h' + (open ? ' open' : '') + '" type="button" data-act="t-toggle" aria-expanded="' + open + '"><span>' + esc(tp.titulo) + '</span>' + IC.chev + '</button>' +
-          (open ? '<div class="acc-b"><p class="desc-t' + (tp.desc ? '' : ' empty') + '">' + (tp.desc ? esc(tp.desc) : 'Sem descrição ainda.') + '</p>' +
+          (open ? '<div class="acc-b">' + (tp.src ? '<img class="acc-img" src="' + tp.src + '" alt="' + esc(tp.titulo) + '">' : '<div class="acc-ph">' + IC.img + '<span>Foto de exemplo</span></div>') + '<p class="desc-t' + (tp.desc ? '' : ' empty') + '">' + (tp.desc ? esc(tp.desc) : 'Sem explicação ainda.') + '</p>' +
             (tp.confirming
               ? '<div class="inline-confirm" style="margin:0"><span>Remover este item?</span><div><button class="btn ghost sm" type="button" data-act="t-del-no">Cancelar</button><button class="btn danger sm" type="button" data-act="t-del-yes">Remover</button></div></div>'
               : '<div class="row-btns"><button class="btn ghost sm" type="button" data-act="t-edit">' + IC.pen + 'Editar</button><button class="btn ghost sm" type="button" data-act="t-del">Remover</button></div>') + '</div>' : '') + '</div>';
@@ -523,7 +529,7 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
       '<div class="stage" id="stage">' + stage + '</div>' +
       (n > 1 ? '<button class="arrow l" type="button" data-act="prev-file" aria-label="Arquivo anterior">' + IC.left + '</button><button class="arrow r" type="button" data-act="next-file" aria-label="Próximo arquivo">' + IC.right + '</button>' : '') +
       '<div class="zoom" role="group" aria-label="Zoom"><button type="button" data-act="zoom-out" aria-label="Diminuir zoom"' + (ctx.zoom <= 50 ? ' disabled' : '') + '>' + IC.minus + '</button><span>' + ctx.zoom + '%</span><button type="button" data-act="zoom-in" aria-label="Aumentar zoom"' + (ctx.zoom >= 300 ? ' disabled' : '') + '>' + IC.zin + '</button></div></div>' +
-      '<div class="thumbs">' + thumbs + '</div>' + fileConfirm + titleBlock + actions + itemConfirm + descBlk + (isCom(it) ? itemsBlock(it) : '') + prodBlk +
+      '<div class="thumbs">' + thumbs + '</div>' + fileConfirm + titleBlock + actions + itemConfirm + descBlk + (isCom(it) ? itemsBlock(it) : '') + (isCom(it) ? '' : prodBlk) +
       '<div class="foot"><button class="nav" type="button" data-act="nav-prev"' + (pos > 0 ? '' : ' disabled') + '>← Anterior</button><button class="nav" type="button" data-act="nav-next"' + (pos >= 0 && pos < ord.length - 1 ? '' : ' disabled') + '>Próximo →</button><button class="btn ghost close" type="button" data-act="close">Fechar</button></div>';
   }
   function newHtml() {
@@ -579,9 +585,20 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
     e.preventDefault();
     var it = byId(ctx.id), titulo = $('#t-titulo').value.trim(), desc = $('#t-desc').value.trim();
     if (!titulo) { $('#t-err').hidden = false; return; }
-    if (ctx.tform === 'new') { var tp = { id: ++uid, titulo: titulo, desc: desc }; it.topicos.push(tp); ctx.open[tp.id] = true; toast('Item adicionado.'); }
-    else { Object.assign(it.topicos.filter(function (x) { return x.id === ctx.tform; })[0], { titulo: titulo, desc: desc }); toast('Item atualizado.'); }
-    ctx.tform = null; render();
+    var file = $('#t-file').files[0], rm = $('#t-rm') && $('#t-rm').checked;
+    (file ? readFile(file) : Promise.resolve(null)).then(function (img) {
+      if (file && !img) { toast('Não foi possível ler o arquivo.'); return; }
+      if (ctx.tform === 'new') {
+        var tp = { id: ++uid, titulo: titulo, desc: desc, src: img ? img.src : '' };
+        it.topicos.push(tp); ctx.open[tp.id] = true; toast('Item adicionado.');
+      } else {
+        var cur = it.topicos.filter(function (x) { return x.id === ctx.tform; })[0];
+        cur.titulo = titulo; cur.desc = desc;
+        if (img) cur.src = img.src; else if (rm) cur.src = '';
+        toast('Item atualizado.');
+      }
+      ctx.tform = null; render();
+    });
   }
   function saveReg(e) {
     e.preventDefault();
