@@ -340,9 +340,10 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; fon
   ];
   ['Planejamento Estratégico', 'Identidade Visual', 'Comunicação Digital', 'Produção Audiovisual', 'Landing Page', 'Comunicação visual', 'Vídeo Vivox', 'Cobertura do evento', 'Pós evento', 'Memórias'].forEach(function (t, i) { raw.push([40 + i, t, 'Comunidade', '', 2026, 0]); });
   [1, 1, 1, 1, 2, 1, 1, 1, 1, 1].forEach(function (n, i) { raw.push([20 + i, 'Título a preencher', 'A definir', '', 2025, n]); });
+  var seedTopicos = { 40: ['Conceito', 'Narrativa', 'Posicionamento'] };
   var items = raw.map(function (r) {
     var f = mkFiles(r[5]);
-    return { id: r[0], titulo: r[1], tipo: r[2], date: r[3], ano: r[4], files: f, capa: f.length ? f[0].id : null, desc: '', regs: [], topicos: [] };
+    return { id: r[0], titulo: r[1], tipo: r[2], date: r[3], ano: r[4], files: f, capa: f.length ? f[0].id : null, desc: '', regs: [], topicos: (seedTopicos[r[0]] || []).map(function (t) { return { id: ++uid, titulo: t, desc: '', src: '' }; }) };
   });
 
   var tipoSel = 'all', anoSel = 'all', ordem = 'custom';
